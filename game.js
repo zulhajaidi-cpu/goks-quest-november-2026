@@ -253,6 +253,7 @@ function renderGround() {
 
 /* ---------- ruangan (interior) ---------- */
 const ROOM = { w: 640, h: 380, ox: 160, oy: 104 };
+const SIDE = { y0: 186, y1: 256 };   // celah pintu samping (koordinat ruangan)
 const THEMES = [
   { floor: ['#9a6a3e', '#8a5c34'], wall: '#6b3f24', trim: '#3e2414' },
   { floor: ['#9aa0ab', '#8a909b'], wall: '#55606e', trim: '#2c333d' },
@@ -284,6 +285,12 @@ function renderRoomBg(ti) {
   }
   g.fillStyle = t.trim; g.fillRect(0, 0, 16, ROOM.h); g.fillRect(ROOM.w - 16, 0, 16, ROOM.h);
   g.fillRect(0, ROOM.h - 16, 288, 16); g.fillRect(352, ROOM.h - 16, 288, 16);
+  // pintu samping kiri/kanan (ke project sebelumnya / berikutnya)
+  for (const x of [0, ROOM.w - 16]) {
+    g.fillStyle = '#2a1a10'; g.fillRect(x, SIDE.y0, 16, SIDE.y1 - SIDE.y0);
+    g.fillStyle = '#c4553a'; g.fillRect(x === 0 ? 16 : ROOM.w - 30, SIDE.y0 + 8, 14, SIDE.y1 - SIDE.y0 - 16);
+    g.fillStyle = '#e8c070'; g.fillRect(x, SIDE.y0 - 3, 16, 3); g.fillRect(x, SIDE.y1, 16, 3);
+  }
   g.fillStyle = '#2a1a10'; g.fillRect(288, ROOM.h - 16, 64, 16);
   g.fillStyle = '#c4553a'; g.fillRect(296, ROOM.h - 30, 48, 12);   // keset
   g.fillStyle = '#e07a52'; g.fillRect(298, ROOM.h - 28, 44, 2);
@@ -294,18 +301,30 @@ function renderRoomBg(ti) {
 function buildRoom(no) {
   const st = roomState(no), sp = (n) => SPR[n] || { width: 30, height: 30 };
   const things = [], solids = [
-    { x: 0, y: 0, w: ROOM.w, h: 104 }, { x: 0, y: 0, w: 16, h: ROOM.h }, { x: ROOM.w - 16, y: 0, w: 16, h: ROOM.h },
+    { x: 0, y: 0, w: ROOM.w, h: 104 },
+    { x: 0, y: 0, w: 16, h: SIDE.y0 }, { x: 0, y: SIDE.y1, w: 16, h: ROOM.h - SIDE.y1 },
+    { x: ROOM.w - 16, y: 0, w: 16, h: SIDE.y0 }, { x: ROOM.w - 16, y: SIDE.y1, w: 16, h: ROOM.h - SIDE.y1 },
     { x: 0, y: ROOM.h - 12, w: 288, h: 12 }, { x: 352, y: ROOM.h - 12, w: 288, h: 12 }];
   const put = (name, x, bottom, solid = true) => {
     const im = sp(name); const o = { name, x, y: bottom - im.height, w: im.width, h: im.height, sortY: bottom };
     things.push(o); if (solid) solids.push({ x: x + 2, y: bottom - 12, w: im.width - 4, h: 12 }); return o;
   };
   const tv = put('tv', 291, 116), lamp = put('lamp', 40, 116), chest = put('chest', 548, 196);
-  put('shelf', 110, 108); put('plant', 584, 108); put('barrel', 34, 334); put('crate', 570, 338);
+  put('shelf', 110, 108); put('plant', 584, 108);
   const [pa, pb] = PROPS[no] || ['gift', 'bag'];
-  put(pa, 468, 110); put(pb, 120, 262);
-  return { no, st, theme: (no - 1) % 4, things, solids, tv, lamp, chest,
-    slime: st.slime ? { x: 320, y: 186, t: 0, dir: 1 } : null };
+  put(pa, 468, 110);
+  // NPC: PIC project di rumahnya; Balai Desember berisi seluruh tim + boss serigala
+  const p = byNo(no), boss = p.special === 'desember', guests = [];
+  if (boss) {
+    const spots = [[80, 330], [150, 340], [220, 330], [420, 330], [490, 340], [560, 330], [100, 285], [200, 290], [540, 285]];
+    npcs.forEach((n, i) => guests.push({ n, x: spots[i][0], y: spots[i][1], face: spots[i][0] < 320 ? 1 : -1 }));
+  } else {
+    put('barrel', 34, 334); put('crate', 570, 338); put(pb, 120, 262);
+    const n = npcs.find((x) => x.name === p.pic);
+    if (n) guests.push({ n, x: 478, y: 300, face: -1 });
+  }
+  return { no, st, theme: (no - 1) % 4, things, solids, tv, lamp, chest, guests, party: 0,
+    slime: !st.slime ? null : boss ? { x: 320, y: 214, t: 0, dir: 1, boss: true, hp: 3, flash: 0 } : { x: 320, y: 186, t: 0, dir: 1 } };
 }
 
 /* ---------- partikel ---------- */
@@ -329,6 +348,47 @@ const TEAM = [
   { name: 'Candra', data: 'Candra (Andika)', body: '#2b2b33', light: '#ffffff', acc: 'headphones', home: [400, 920] },
   { name: 'Felin', role: 'Content Creator', body: '#fbfbfb', light: '#ffffff', acc: 'twintail', home: [1150, 620] },
 ];
+// ambang alpha + garis tepi 1px → bentuk vektor jadi pixel art tajam
+function pxOutline(g, w, h) {
+  const im = g.getImageData(0, 0, w, h), d = im.data, op = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { op[i] = d[i * 4 + 3] >= 110 ? 1 : 0; d[i * 4 + 3] = op[i] ? 255 : 0; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (op[i]) continue;
+    if ((x > 0 && op[i - 1]) || (x < w - 1 && op[i + 1]) || (y > 0 && op[i - w]) || (y < h - 1 && op[i + w])) { d[i * 4] = 26; d[i * 4 + 1] = 16; d[i * 4 + 2] = 32; d[i * 4 + 3] = 255; }
+  }
+  g.putImageData(im, 0, 0);
+}
+function upscale(c, k = 2) {
+  const big = document.createElement('canvas'); big.width = c.width * k; big.height = c.height * k;
+  const bg = big.getContext('2d'); bg.imageSmoothingEnabled = false; bg.drawImage(c, 0, 0, big.width, big.height);
+  return big;
+}
+// boss Serigala Besar (menghadap kanan), frame 0/1 = langkah
+function makeWolf(frame) {
+  const w = 50, h = 42, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), b = frame ? 1 : 0;
+  const ell = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  const rect = (x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); };
+  const tri = (p, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.closePath(); g.fill(); };
+  const fur = '#69738c', dark = '#4b5368', light = '#cdd4e0';
+  ell(8, 21 - b, 7, 4, dark); ell(3.5, 18 - b, 3.5, 3, light);                              // ekor
+  (frame ? [[11, 31], [19, 33], [28, 33], [35, 31]] : [[12, 32], [19, 32], [28, 32], [34, 32]])
+    .forEach(([x, y]) => { rect(x, y, 5, 41 - y, dark); rect(x, 39, 5, 2, light); });       // kaki
+  ell(23, 27 - b, 14, 9, fur);                                                               // badan
+  tri([24, 13 - b, 21, 5 - b, 30, 11 - b], dark); tri([21, 17 - b, 16, 11 - b, 26, 15 - b], dark);   // surai
+  ell(33, 27 - b, 6, 6, light);                                                              // dada
+  tri([29, 10 - b, 31, 0 - b, 35, 8 - b], fur); tri([36, 8 - b, 40, 0 - b, 42, 10 - b], fur);  // telinga
+  ell(36, 15 - b, 9, 8, fur);                                                                // kepala
+  ell(44, 18.5 - b, 5.5, 3.6, light);                                                        // moncong
+  pxOutline(g, w, h);
+  const K_ = '#1a1020';
+  rect(31, 3 - b, 2, 3, '#ff9bb0'); rect(38, 3 - b, 2, 3, '#ff9bb0');
+  rect(36, 13 - b, 3, 2, '#ff2e2e'); rect(37, 13 - b, 1, 1, '#ffe0e0'); rect(35, 12 - b, 4, 1, K_);   // mata marah
+  rect(47, 16 - b, 2, 2, K_); rect(41, 21 - b, 7, 1, K_); rect(42, 22 - b, 1, 2, '#fff'); rect(46, 22 - b, 1, 2, '#fff');
+  rect(15, 24 - b, 6, 1, dark); rect(17, 27 - b, 5, 1, dark);
+  return upscale(c, 2);
+}
+const WOLF = [makeWolf(0), makeWolf(1)];
 function makeCat(o, frame) {
   const w = 32, h = 28, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), b = frame ? 1 : 0, fat = o.fat ? 2 : 0;
@@ -351,14 +411,7 @@ function makeCat(o, frame) {
   if (o.acc === 'beret') { ell(18.5, 5.2 - b, 6.5, 2.6, '#d63c3c'); rect(18, 2 - b, 1, 1, '#d63c3c'); rect(29, 12, 2, 10, '#8a5a2b'); rect(29, 10, 2, 2, '#ff8a1f'); }
   if (o.acc === 'headphones') { rect(13, 3 - b, 15, 2, '#30303a'); ell(13.5, 10.5 - b, 2.2, 3, '#ff8a1f'); ell(27.5, 10.5 - b, 2.2, 3, '#ff8a1f'); }
   if (o.acc === 'twintail') { ell(12.5, 10 - b, 2.4, 3.5, '#c9a27a'); ell(28, 10 - b, 2.2, 3.5, '#c9a27a'); }
-  // ambang alpha + garis tepi 1px → pixel art tajam
-  const im = g.getImageData(0, 0, w, h), d = im.data, op = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) { op[i] = d[i * 4 + 3] >= 110 ? 1 : 0; d[i * 4 + 3] = op[i] ? 255 : 0; }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (op[i]) continue;
-    if ((x > 0 && op[i - 1]) || (x < w - 1 && op[i + 1]) || (y > 0 && op[i - w]) || (y < h - 1 && op[i + w])) { d[i * 4] = 26; d[i * 4 + 1] = 16; d[i * 4 + 2] = 32; d[i * 4 + 3] = 255; }
-  }
-  g.putImageData(im, 0, 0);
+  pxOutline(g, w, h);
   // detail di atas garis tepi
   const K_ = '#1a1020';
   rect(18, 11 - b, 2, 2, K_); rect(24, 11 - b, 2, 2, K_); rect(18, 11 - b, 1, 1, '#fff'); rect(24, 11 - b, 1, 1, '#fff');
@@ -370,9 +423,7 @@ function makeCat(o, frame) {
   if (o.acc === 'twintail') { rect(16, 6 - b, 10, 2, '#c9a27a'); rect(11, 7 - b, 3, 2, '#e2364a'); rect(27, 7 - b, 3, 2, '#e2364a'); }
   if (o.acc === 'camera') { rect(17, 16 - b, 8, 6, K_); rect(18, 17 - b, 6, 4, '#3a3a44'); rect(20, 18 - b, 2, 2, '#8fd0ff'); rect(15, 13 - b, 1, 3, K_); rect(26, 13 - b, 1, 3, K_); }
   if (o.acc === 'headphones') { rect(14, 15 - b, 2, 2, '#ff8a1f'); }
-  const big = document.createElement('canvas'); big.width = w * 2; big.height = h * 2;
-  const bg = big.getContext('2d'); bg.imageSmoothingEnabled = false; bg.drawImage(c, 0, 0, w * 2, h * 2);
-  return big;
+  return upscale(c, 2);
 }
 const npcs = [];
 function buildNpcs() {
@@ -397,6 +448,19 @@ function npcLines(n) {
 function talkTo(n) {
   n.talk = 1; n.face = S.px < n.x ? -1 : 1;
   say(npcLines(n), () => { n.talk = 0; }, { name: n.name, img: n.portrait });
+}
+const stripTags = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+function talkInRoom(g) {
+  const p = byNo(S.room.no), n = g.n;
+  g.face = S.px < g.x ? -1 : 1;
+  if (p.special === 'desember') {
+    const guard = S.room.slime;
+    say(guard ? [`Awas! Boss Serigala Besar menjaga TV Balai Desember. Serang dia 3 kali!`]
+      : [...npcLines(n), 'Terima kasih udah kalahin Boss Serigala! Ayo lanjut kerja keras di Desember!'], null, { name: n.name, img: n.portrait });
+    return;
+  }
+  say([`Selamat datang di rumah project-ku: ${p.judul}.`, `Status sekarang: ${p.status}.`,
+    p.poin[0] ? `Intinya: ${stripTags(p.poin[0])}` : 'Cek TV-nya ya!'].filter(Boolean), null, { name: `${n.name} · PIC`, img: n.portrait });
 }
 function updateNpcs(dt) {
   const feet = (x, y) => ({ x: x - 10, y: y - 6, w: 20, h: 7 });
@@ -456,10 +520,11 @@ function roomHint() {
   const r = S.room; if (!r) return;
   const st = r.st;
   if (!st.lit) hint('Gelap banget… nyalakan <b>lampu</b> di pojok kiri (E).');
+  else if (st.slime && r.slime && r.slime.boss) hint(`<b>Boss Serigala Besar</b> menjaga TV! Serang <b>3 kali</b> (klik / Spasi). Sisa: ${r.slime.hp}`);
   else if (st.slime) hint('Ada <b>slime</b> jagain TV! <b>Klik</b> slimenya sekali.');
   else if (!st.tv) hint('Aman! Dekati <b>TV</b> lalu tekan <b>E</b>.');
   else if (!st.chest) hint('Masih ada <b>peti harta</b> di kanan, buka pakai E!');
-  else hint('Ruangan beres! Keluar lewat pintu bawah, atau <b>N</b> ke rumah berikutnya.', 5000);
+  else hint('Ruangan beres! <b>Pintu kanan</b> ke rumah berikutnya, <b>pintu kiri</b> ke sebelumnya.', 5000);
 }
 
 const dlg = { lines: [], full: '', shown: 0, done: null };
@@ -494,10 +559,14 @@ function addExp(n) {
 function addCoins(n) { S.coins += n; updateHud(); }
 
 /* ---------- aksi ---------- */
-function enterRoom(no) {
+// from: 'left' = datang lewat pintu kiri (dari project sebelumnya), 'right' = lewat pintu kanan
+function enterRoom(no, from) {
   closeUi();
-  S.scene = 'room'; S.room = buildRoom(no); S.lastNo = no;
-  S.px = 320; S.py = ROOM.h - 26; S.dir = 3; parts.length = 0;
+  S.scene = 'room'; S.room = buildRoom(no); S.lastNo = no; parts.length = 0;
+  const midY = (SIDE.y0 + SIDE.y1) / 2 + 4;
+  if (from === 'left') { S.px = 34; S.py = midY; S.dir = 2; }
+  else if (from === 'right') { S.px = ROOM.w - 34; S.py = midY; S.dir = 1; }
+  else { S.px = 320; S.py = ROOM.h - 26; S.dir = 3; }
   SFX.door();
   const p = byNo(no);
   $('roomTitleText').innerHTML = `<b>${pad2(no)}</b> · ${esc(shortTitle(p, 60))}`;
@@ -522,13 +591,28 @@ function lightOn() {
 }
 function killSlime() {
   const r = S.room; if (!r || !r.slime) return;
-  const sx = ROOM.ox + r.slime.x, sy = ROOM.oy + r.slime.y - 10;
-  burst(sx, sy, 22, ['#5fd35a', '#d8ffcc', '#3a9a3d', '#ffffff'], 140, 40, 0.6, 4);
-  burst(sx, sy, 6, ['#ffd23f', '#fff7c0'], 90, 120, 0.9, 4);
+  const s = r.slime, sx = ROOM.ox + s.x, sy = ROOM.oy + s.y - (s.boss ? 40 : 10);
+  if (s.boss && s.hp > 1) {   // boss: butuh 3 serangan
+    if (s.flash > 0) return;  // jeda singkat supaya satu klik = satu serangan
+    s.hp--; s.flash = 0.25; s.x = clamp(s.x + (S.px < s.x ? 18 : -18), 250, 390);
+    burst(sx, sy, 12, ['#ffffff', '#cdd4e0', '#ff5a5a'], 120, 30, 0.45, 4);
+    noise(0.18, 0.12); tone([[160, 0.15, -60]], 'sawtooth', 0.08);
+    toast(`Kena! Boss Serigala tinggal <b>${s.hp}</b> nyawa`);
+    roomHint(); return;
+  }
+  burst(sx, sy, s.boss ? 50 : 22, s.boss ? ['#69738c', '#cdd4e0', '#ff5a5a', '#ffffff'] : ['#5fd35a', '#d8ffcc', '#3a9a3d', '#ffffff'], s.boss ? 200 : 140, 40, s.boss ? 1 : 0.6, 4);
+  burst(sx, sy, s.boss ? 20 : 6, ['#ffd23f', '#fff7c0'], 90, 120, 0.9, 4);
   r.slime = null; r.st.slime = false;
   SFX.squish(); setTimeout(SFX.coin, 160);
-  addExp(25); addCoins(10); toast('Slime kalah! +25 EXP · +10 koin', PIXURL.coin);
+  if (s.boss) {
+    r.party = 4; setTimeout(SFX.level, 300);
+    addExp(25); addCoins(100); toast('<b>Boss Serigala Besar kalah!</b> +100 koin · tim bersorak!', PIXURL.coin);
+  } else { addExp(25); addCoins(10); toast('Slime kalah! +25 EXP · +10 koin', PIXURL.coin); }
   roomHint();
+}
+function goSide(dir) {   // pintu samping: -1 = project sebelumnya, +1 = berikutnya
+  const next = S.room.no + dir;
+  if (next < 1 || next > 15) exitToHub(false); else enterRoom(next, dir > 0 ? 'left' : 'right');
 }
 function openChest() {
   const st = S.room.st; if (st.chest) return;
@@ -543,7 +627,7 @@ function openChest() {
 }
 function openTv() {
   const r = S.room;
-  if (r.slime) { SFX.deny(); hint('Slime menghalangi TV! <b>Klik</b> slimenya dulu.'); return; }
+  if (r.slime) { SFX.deny(); hint(r.slime.boss ? '<b>Boss Serigala</b> menghalangi TV! Serang 3 kali dulu.' : 'Slime menghalangi TV! <b>Klik</b> slimenya dulu.'); return; }
   if (!r.st.lit) { SFX.deny(); hint('Terlalu gelap, nyalakan <b>lampu</b> dulu ya.'); return; }
   if (!r.st.tv) { r.st.tv = true; S.visited.add(r.no); addExp(r.st.litByHand ? 50 : 60); }   // tetap 100 EXP per rumah
   SFX.tv(); showTv(r.no);
@@ -569,6 +653,10 @@ function interactables() {
     l.push({ x: 320, y: 130, r: 48, label: r.st.tv ? 'Lihat TV lagi' : 'Nyalakan TV', act: openTv, box: r.tv });
     if (!r.st.chest) l.push({ x: 569, y: 208, r: 44, label: 'Buka peti', act: openChest, box: r.chest });
     l.push({ x: 320, y: ROOM.h - 14, r: 30, label: 'Keluar', act: () => exitToHub() });
+    const mid = (SIDE.y0 + SIDE.y1) / 2 + 4, prev = r.no - 1, next = r.no + 1;
+    l.push({ x: 22, y: mid, r: 30, label: prev >= 1 ? `◀ Rumah ${pad2(prev)}` : '◀ Alun-alun', act: () => goSide(-1), side: true });
+    l.push({ x: ROOM.w - 22, y: mid, r: 30, label: next <= 15 ? `Rumah ${pad2(next)} ▶` : 'Alun-alun ▶', act: () => goSide(1), side: true });
+    for (const g of r.guests) l.push({ x: g.x, y: g.y, r: 36, label: `Ngobrol · ${g.n.name}`, act: () => talkInRoom(g), npc: true });
     return l;
   }
   return [];
@@ -584,6 +672,7 @@ function nearest() {
 
 /* ---------- panel ---------- */
 function closeUi() {
+  $('tvPanel').querySelectorAll('video').forEach((v) => v.pause());
   ['tvPanel', 'statusPanel', 'teleport', 'lightbox'].forEach((id) => $(id).classList.add('hidden'));
   if (S.ui !== 'dialog') S.ui = null;
 }
@@ -605,9 +694,10 @@ function showTv(no) {
   } else {
     el.innerHTML = head + `<div class="panel-body">
       <div class="tv"><div class="screen" id="scr">
-          <button class="nav prev" id="pv">◀</button><img id="tvImg" alt=""><button class="nav next" id="nx">▶</button><span class="count" id="cnt"></span></div>
+          <button class="nav prev" id="pv">◀</button><img id="tvImg" alt=""><video id="tvVid" controls playsinline class="hidden"></video>
+          <button class="nav next" id="nx">▶</button><span class="count" id="cnt"></span></div>
         <div class="caption" id="tvCap"></div><div class="thumbs" id="thumbs">
-        ${p.foto.map((f, i) => `<img src="${esc(f.src)}" data-i="${i}" alt="">`).join('')}</div></div>
+        ${p.foto.map((f, i) => (f.video ? `<span class="vthumb" data-i="${i}">▶</span>` : `<img src="${esc(f.src)}" data-i="${i}" alt="">`)).join('')}</div></div>
       <div class="info">
         <div class="meta"><b>PIC</b> ${esc(p.pic)}${p.tim ? ` · <b>Tim</b> ${esc(p.tim)}` : ''}</div>
         ${p.catatan.map((c) => `<div class="note">${c}</div>`).join('')}
@@ -616,7 +706,7 @@ function showTv(no) {
         <h3 class="sec">Link</h3><div class="links">${linksHtml(p.link)}</div></div></div>`;
     $('pv').onclick = (e) => { e.stopPropagation(); photo(-1); };
     $('nx').onclick = (e) => { e.stopPropagation(); photo(1); };
-    $('scr').onclick = () => openLightbox();
+    $('scr').onclick = (e) => { if (e.target.tagName === 'IMG') openLightbox(); };
     $('thumbs').onclick = (e) => { if (e.target.dataset.i) { S.photo = +e.target.dataset.i; photo(0); } };
     photo(0);
   }
@@ -628,16 +718,24 @@ function photo(step) {
     return;
   }
   S.photo = (S.photo + step + p.foto.length) % p.foto.length;
-  const f = p.foto[S.photo];
-  $('tvImg').src = f.src; $('tvCap').innerHTML = `<b>foto ${pad2(S.photo + 1)}</b> · ${esc(f.caption)}`;
+  const f = p.foto[S.photo], img = $('tvImg'), vid = $('tvVid');
+  if (f.video) {
+    img.classList.add('hidden'); vid.classList.remove('hidden');
+    if (!vid.src.endsWith(f.src)) vid.src = f.src;
+    vid.play().catch(() => {});
+  } else {
+    vid.pause(); vid.removeAttribute('src'); vid.load(); vid.classList.add('hidden');
+    img.classList.remove('hidden'); img.src = f.src;
+  }
+  $('tvCap').innerHTML = `<b>${f.video ? 'video' : 'foto'} ${pad2(S.photo + 1)}</b> · ${esc(f.caption)}`;
   $('cnt').textContent = `${S.photo + 1}/${p.foto.length}`;
-  $('thumbs').querySelectorAll('img').forEach((im, i) => im.classList.toggle('on', i === S.photo));
-  const on = $('thumbs').querySelector('img.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('thumbs').querySelectorAll('[data-i]').forEach((im, i) => im.classList.toggle('on', i === S.photo));
+  const on = $('thumbs').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (!$('lightbox').classList.contains('hidden')) { $('lbImg').src = f.src; $('lbCap').textContent = f.caption; }
   if (step) SFX.blip();
 }
 function openLightbox() {
-  const p = byNo(S.room.no), f = p.foto[S.photo]; if (!f) return;
+  const p = byNo(S.room.no), f = p.foto[S.photo]; if (!f || f.video) return;
   $('lbImg').src = f.src; $('lbCap').textContent = f.caption;
   $('lightbox').classList.remove('hidden'); S.ui = 'lightbox';
 }
@@ -746,8 +844,8 @@ function toLogical(e) {
 }
 function slimeAt(m) {
   const r = S.room; if (!r || !r.slime) return false;
-  const sx = ROOM.ox + r.slime.x, sy = ROOM.oy + r.slime.y;
-  return m.x > sx - 26 && m.x < sx + 26 && m.y > sy - 34 && m.y < sy + 8;
+  const sx = ROOM.ox + r.slime.x, sy = ROOM.oy + r.slime.y, big = r.slime.boss;
+  return m.x > sx - (big ? 54 : 26) && m.x < sx + (big ? 54 : 26) && m.y > sy - (big ? 86 : 34) && m.y < sy + 8;
 }
 function propAt(m) {
   if (S.scene !== 'room') return null;
@@ -771,8 +869,8 @@ function slash() {
   S.slashT = 0.22; SFX.slash();
   const r = S.room; if (!r || !r.slime) return;
   const [fx, fy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][S.dir];
-  const hx = S.px + fx * 26, hy = S.py - 14 + fy * 24;
-  if (Math.hypot(hx - r.slime.x, hy - (r.slime.y - 10)) < 40) setTimeout(killSlime, 60);
+  const hx = S.px + fx * 26, hy = S.py - 14 + fy * 24, s = r.slime;
+  if (Math.hypot(hx - s.x, hy - (s.y - (s.boss ? 30 : 10))) < (s.boss ? 64 : 40)) setTimeout(killSlime, 60);
 }
 
 /* ---------- update ---------- */
@@ -795,6 +893,8 @@ function move(dt) {
     // berjalan ke atas tepat di depan pintu = masuk
     if (dy < 0) for (const d of hub.doors) if (Math.abs(S.px - d.x) < 14 && S.py - d.y < 4 && S.py - d.y > -8) { enterRoom(d.no); return; }
   } else if (S.py > ROOM.h - 6) exitToHub();
+  else if (S.px < 5) goSide(-1);
+  else if (S.px > ROOM.w - 5) goSide(1);
 }
 function update(dt) {
   S.t += dt;
@@ -809,9 +909,11 @@ function update(dt) {
   S.slashT = Math.max(0, S.slashT - dt);
   const r = S.room;
   if (r && r.slime) {
-    const s = r.slime; s.t += dt; s.x += s.dir * 22 * dt;
-    if (s.x > 372 || s.x < 268) s.dir *= -1;
+    const s = r.slime; s.t += dt; s.x += s.dir * (s.boss ? 14 : 22) * dt;
+    if (s.x > 372 || s.x < 268) s.dir = s.x > 372 ? -1 : 1;
+    if (s.flash) s.flash = Math.max(0, s.flash - dt);
   }
+  if (r && r.party) r.party = Math.max(0, r.party - dt);
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.life -= dt;
     if (p.life <= 0) { parts.splice(i, 1); continue; }
@@ -916,10 +1018,29 @@ function drawRoom() {
   const list = r.things.map((t) => ({ ...t, img: SPR[t.name === 'lamp' ? (st.lit ? 'lamp_on' : 'lamp_off') : t.name === 'chest' ? (st.chest ? 'chest_open' : 'chest') : t.name] }));
   if (r.slime) list.push({ slime: true, sortY: r.slime.y });
   list.push({ cat: true, sortY: S.py });
+  for (const g of r.guests) list.push({ guest: g, sortY: g.y });
   list.sort((a, b) => a.sortY - b.sortY);
   for (const t of list) {
     if (t.cat) drawCat(S.px, S.py);
-    else if (t.slime) {
+    else if (t.guest) {   // NPC di dalam rumah: diam bernapas, lompat-lompat saat pesta
+      const g = t.guest, img = g.n.frames[0];
+      const jump = r.party ? Math.abs(Math.sin(S.t * 9 + g.x)) * 10 : Math.round(Math.sin(S.t * 2 + g.x) * 0.6);
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(g.x, g.y - 1, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(Math.round(g.x), Math.round(g.y - img.height + 4 - jump));
+      if (g.face < 0) ctx.scale(-1, 1);
+      ctx.drawImage(img, -img.width / 2 - 4, 0); ctx.restore();
+    } else if (t.slime && r.slime.boss) {
+      const s = r.slime, img = WOLF[Math.floor(s.t * 4) % 2], shake = s.flash ? Math.sin(S.t * 80) * 3 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(Math.round(s.x + shake), Math.round(s.y - img.height + 2));
+      if (S.px < s.x) ctx.scale(-1, 1);   // selalu menghadap Oyen
+      ctx.drawImage(img, -img.width / 2, 0);
+      if (s.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = s.flash * 2; ctx.drawImage(img, -img.width / 2, 0); }
+      ctx.restore();
+      for (let i = 0; i < 3; i++) ctx.drawImage(i < s.hp ? PIX.heart : PIX.heartEmpty, Math.round(s.x - 24 + i * 17), Math.round(s.y - img.height - 16));
+      ctx.font = `700 11px ${PX}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a1020'; ctx.lineWidth = 3;
+      ctx.strokeText('BOSS SERIGALA', s.x, s.y - img.height - 22); ctx.fillText('BOSS SERIGALA', s.x, s.y - img.height - 22);
+    } else if (t.slime) {
       const s = r.slime, q = Math.sin(s.t * 7), img = PIX.slime;
       const sw = img.width * (1 + q * 0.08), sh = img.height * (1 - q * 0.1);
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
@@ -942,8 +1063,13 @@ function drawRoom() {
     g.addColorStop(0, 'rgba(255,210,120,.28)'); g.addColorStop(1, 'rgba(255,210,120,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, ROOM.w, ROOM.h);
   }
+  // papan nama pintu samping
+  const prev = r.no - 1, next = r.no + 1;
+  plaque(36, SIDE.y0 - 8, prev >= 1 ? `◀ ${pad2(prev)}` : '◀ Desa', '#6b4226', '#fff', 11);
+  plaque(ROOM.w - 36, SIDE.y0 - 8, next <= 15 ? `${pad2(next)} ▶` : 'Desa ▶', '#6b4226', '#fff', 11);
+  for (const g of r.guests) if (Math.hypot(g.x - S.px, g.y - S.py) < 90) plaque(g.x, g.y - 58, g.n.name, '#fff6e4', '#1a1020', 11);
   const it = !S.ui && nearest();
-  if (it) promptBubble(it.x, it.y - (it.label === 'Keluar' ? 26 : 70), it.label);
+  if (it) promptBubble(it.x, it.y - (it.label === 'Keluar' ? 26 : it.side ? 44 : 70), it.label);
   ctx.restore();
 }
 

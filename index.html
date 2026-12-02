@@ -66,7 +66,10 @@
   /* TV */
   .tv { flex: 0 0 56%; display: flex; flex-direction: column; min-width: 0; }
   .screen { position: relative; flex: 1; background: #111; border: 6px solid #3b2a1e; border-radius: 14px; box-shadow: inset 0 0 0 2px #000, inset 0 0 30px rgba(0,0,0,.9); overflow: hidden; display: grid; place-items: center; cursor: zoom-in; }
-  .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .screen img, .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .screen video { z-index: 1; cursor: default; }
+  .thumbs .vthumb { width: 46px; height: 34px; flex: none; display: grid; place-items: center; background: #ff8a1f; color: #fff; font-size: 16px; border: 2px solid transparent; border-radius: 4px; cursor: pointer; opacity: .7; }
+  .thumbs .vthumb.on { border-color: var(--ink); opacity: 1; }
   .screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,.12) 2px 3px); }
   .screen .nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; font-family: var(--px); font-size: 22px; color: #fff; background: rgba(0,0,0,.55); border: 2px solid #fff3; border-radius: 6px; width: 34px; height: 44px; cursor: pointer; }
   .screen .prev { left: 6px; } .screen .next { right: 6px; }

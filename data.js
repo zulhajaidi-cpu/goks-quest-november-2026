@@ -52,6 +52,18 @@ window.DECK = {
    "foto": [
     {
      "src": "assets/foto/01/foto-01.jpg",
+     "caption": "Open Recruitment internship Content Creator & Video Editor (3 bulan) — \"Create Your Next Move\""
+    },
+    {
+     "src": "assets/foto/01/foto-02.jpg",
+     "caption": "poster \"We're Hiring! Video Editor (Fulltime Staff)\" — deadline lamaran 7 Nov 2026"
+    },
+    {
+     "src": "assets/foto/01/foto-03.jpg",
+     "caption": "Open Recruitment slide 2: kualifikasi, lokasi on-site Semarang, kirim CV & portofolio"
+    },
+    {
+     "src": "assets/foto/01/foto-04.jpg",
      "caption": "poster \"We're Hiring! Content Creator (Fulltime Staff)\" — lokasi BSB Mijen Semarang, deadline lamaran 7 Nov 2026, daftar via bit.ly/RecruitmentCreativeGodaIndonesia"
     }
    ],
@@ -193,6 +205,11 @@ window.DECK = {
    ],
    "foto": [
     {
+     "src": "assets/video/04-video-01.mp4",
+     "video": true,
+     "caption": "GOCHA Episode 3 (video vertikal ±1 menit)"
+    },
+    {
      "src": "assets/foto/04/foto-01.jpg",
      "caption": "deretan carousel edukasi GOCHA"
     },
@@ -235,7 +252,7 @@ window.DECK = {
     "Plan Unit: unit acuan per produk, yang dicari di tiap supplier, cara cek unit, dan prioritas pembahasan.",
     "Plan Itinerary China 22–30 Nov: Hangzhou – Wuxi – Tianjin – Nanjing – Shanghai – Guangzhou, lengkap dengan agenda, supplier, hotel, tiket, dan budget.",
     "Plan Konten: film sinematik &quot;Jalan Kita&quot; untuk dealer, storyboard 12 adegan, shot list, panduan syuting HP.",
-    "Tindak lanjut vendor: sistem pintar Dayoupi &amp; uji tampilan maskot GOCHA di dasbor vendor."
+    "Survey vendor di China: kunjungan supplier GODA &amp; supplier teknologi baru, benchmark toko besar, dan survey teknologi motor listrik."
    ],
    "catatan": [],
    "chip": [
@@ -627,6 +644,11 @@ window.DECK = {
     "4 Mitra Leasing"
    ],
    "foto": [
+    {
+     "src": "assets/video/12-video-01.mp4",
+     "video": true,
+     "caption": "video edukasi \"Hemat Pakai Sepeda Listrik\" (vertikal ±1 menit)"
+    },
     {
      "src": "assets/foto/12/foto-01.jpg",
      "caption": "deretan carousel edukasi perawatan"
