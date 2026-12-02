@@ -807,6 +807,7 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyM') { muted = !muted; toast(muted ? 'Suara mati' : 'Suara nyala'); return; }
 
   if (S.scene === 'title') { if (c === 'Enter' || c === 'Space') startGame(); return; }
+  if (S.scene === 'opening') { if (['Enter', 'Space', 'Escape'].includes(c)) finishOpening(); return; }
   if (S.ui === 'dialog') { if (['Enter', 'Space', 'KeyE'].includes(c)) dialogKey(); return; }
   if (S.ui === 'lightbox') {
     if (c === 'ArrowLeft' || c === 'KeyA') photo(-1); else if (c === 'ArrowRight' || c === 'KeyD') photo(1);
@@ -858,6 +859,7 @@ function propAt(m) {
 cv.addEventListener('mousemove', (e) => { const m = toLogical(e); cv.style.cursor = slimeAt(m) ? 'crosshair' : propAt(m) ? 'pointer' : 'default'; });
 cv.addEventListener('mousedown', (e) => {
   if (S.scene === 'title') { startGame(); return; }
+  if (S.scene === 'opening') { finishOpening(); return; }
   if (S.ui) { if (S.ui === 'dialog') dialogKey(); return; }
   const m = toLogical(e);
   if (slimeAt(m)) { S.slashT = 0.2; S.dir = m.x < ROOM.ox + S.px ? 1 : 2; SFX.slash(); killSlime(); return; }
@@ -902,7 +904,7 @@ function update(dt) {
     dlg.shown = Math.min(dlg.full.length, dlg.shown + dt * 55);
     $('dlgText').textContent = dlg.full.slice(0, dlg.shown | 0);
   }
-  if (S.scene === 'title') return;
+  if (S.scene === 'title' || S.scene === 'opening') return;
   if (!S.ui) move(dt);
   if (S.scene === 'hub') updateNpcs(dt);
   S.walkT = S.moving && !S.ui ? S.walkT + dt : 0;
@@ -1076,19 +1078,22 @@ function drawRoom() {
 function draw() {
   ctx.setTransform(K, 0, 0, K, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  if (S.scene === 'room') drawRoom(); else drawHub();
+  if (S.scene === 'opening') drawOpening(openingTime()); else if (S.scene === 'room') drawRoom(); else drawHub();
 }
 
 /* ---------- alur ---------- */
 function startGame() {
   if (S.scene !== 'title') return;
+  $('title').classList.add('hidden');
+  if (window.startOpening) startOpening(); else enterVillage();   // opening.js: video pembuka ber-VO
+}
+function enterVillage() {
   S.scene = 'hub';
   $('title').classList.add('hidden');
   ['hud', 'quest', 'keys'].forEach((id) => $(id).classList.remove('hidden'));
   updateHud(); SFX.level();
   say([
-    'Meong! Aku Kapten Oyen, penjaga Desa GODA.',
-    'Bulan November tim Creative Marketing membangun 14 rumah project di desa ini. Tiap rumah punya TV berisi hasil kerjanya.',
+    'Sekarang giliranmu jalan-jalan di Desa GODA!',
     'Jalan pakai W A S D. Dekati pintu rumah lalu tekan E (atau jalan ke atas) untuk masuk.',
     'Rumah pertama masih gelap, nyalakan lampunya sekali saja. Lalu kalahkan slime cukup sekali klik, nyalakan TV, dan buka peti harta buat senjata baru!',
     'Teman-teman tim Creative juga lagi jalan-jalan di desa. Dekati dan tekan E buat ngobrol!',
