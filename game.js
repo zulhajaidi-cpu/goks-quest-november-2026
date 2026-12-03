@@ -30,6 +30,10 @@ const P = D.projects.slice();
 P.push({ no: 15, judul: 'Balai Desember: Daily Support & Rencana Desember', special: 'desember',
   pic: 'Seluruh tim Creative', tim: '', status: '544 / 546 task harian selesai', poin: [], catatan: [], chip: [], foto: [], link: [] });
 const byNo = (n) => P.find((p) => p.no === n);
+// slime cuma jaga 3 rumah acak (diacak tiap buka deck) supaya presentasi tidak lama; boss di Balai Desember tetap ada
+const SLIME_ROOMS = (() => { const a = P.filter((p) => !p.special).map((p) => p.no);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return new Set(a.slice(0, 3)); })();
 const shortTitle = (p, n = 38) => (p.judul.length > n ? p.judul.slice(0, n - 1) + '…' : p.judul);
 function statusColor(s) {
   s = s.toLowerCase();
@@ -123,7 +127,7 @@ const S = {
   rooms: {}, visited: new Set(), lastNo: 0, tpSel: 0, photo: 0, t: 0, lampLearned: false,
 };
 // lampu cukup dinyalakan sekali (rumah pertama yang dimasuki); setelah itu semua rumah sudah terang
-const roomState = (no) => (S.rooms[no] = S.rooms[no] || { lit: S.lampLearned, slime: true, tv: false, chest: false });
+const roomState = (no) => (S.rooms[no] = S.rooms[no] || { lit: S.lampLearned, slime: SLIME_ROOMS.has(no) || byNo(no)?.special === 'desember', tv: false, chest: false });
 
 /* ---------- desa (hub) ---------- */
 const WORLD = { w: 1900, h: 1650 };
@@ -1095,7 +1099,7 @@ function enterVillage() {
   say([
     'Sekarang giliranmu jalan-jalan di Desa GODA!',
     'Jalan pakai W A S D. Dekati pintu rumah lalu tekan E (atau jalan ke atas) untuk masuk.',
-    'Rumah pertama masih gelap, nyalakan lampunya sekali saja. Lalu kalahkan slime cukup sekali klik, nyalakan TV, dan buka peti harta buat senjata baru!',
+    'Rumah pertama masih gelap, nyalakan lampunya sekali saja. Ada 3 rumah yang dijaga slime, kalahkan cukup sekali klik. Lalu nyalakan TV, dan buka peti harta buat senjata baru!',
     'Teman-teman tim Creative juga lagi jalan-jalan di desa. Dekati dan tekan E buat ngobrol!',
     'Papan di alun-alun berisi ringkasan bulan ini. Rumah ke-15 itu Balai Desember. Ayo mulai!',
   ], () => hint('Mulai dari <b>Papan Desa</b> di kiri air mancur, lalu rumah <b>01</b>. Tekan <b>T</b> untuk teleport.', 7000));
